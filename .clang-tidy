@@ -1,0 +1,16 @@
+Checks: >
+  bugprone-*,
+  cert-*,
+  cppcoreguidelines-*,
+  clang-analyzer-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -readability-magic-numbers
+
+WarningsAsErrors: 'bugprone-*,cert-*,clang-analyzer-*'
+HeaderFilterRegex: '^.*/src/.*'
