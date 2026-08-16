@@ -24,7 +24,7 @@ BasalProfile threeSegmentProfile() {
     return std::move(profile).take();
 }
 
-// --- Profile validation ------------------------------------------------------------------------
+// --- Profile validation ----------------------------------------------------------------------
 
 TEST(BasalProfileType, RejectsAnEmptyProfile) {
     const auto result = BasalProfile::create({});
@@ -75,7 +75,7 @@ TEST(BasalProfileType, AcceptsAZeroRateSegment) {
     EXPECT_TRUE(BasalProfile::create({BasalSegment{at(0), UnitsPerHour::zero()}}).isOk());
 }
 
-// --- Rate lookup -------------------------------------------------------------------------------
+// --- Rate lookup -----------------------------------------------------------------------------
 
 TEST(BasalProfileType, ReturnsTheRateInForceAtEachTime) {
     const BasalProfile profile = threeSegmentProfile();
@@ -118,7 +118,7 @@ TEST(BasalProfileType, FlatProfileCoversTheWholeDay) {
     EXPECT_EQ(profile.value().rateAt(at(13, 37)), UnitsPerHour{1.0});
 }
 
-// --- Accumulation over time ----------------------------------------------------------------------
+// --- Accumulation over time ------------------------------------------------------------------
 
 TEST(BasalSchedulerType, AccumulatesWithinASingleSegment) {
     const BasalScheduler scheduler{threeSegmentProfile()};

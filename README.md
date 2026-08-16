@@ -26,11 +26,20 @@ Requires CMake ≥ 3.20, a C++17 compiler, and (optionally) Qt 6.2+ for the GUI.
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
 cmake --build build -j
 ctest --test-dir build --output-on-failure
-./build/bin/pump_sim
+./build/bin/pump_sim                      # GUI
+./build/bin/pump_sim --headless --hours 24   # no GUI, prints a summary
 ```
+
+On macOS with Homebrew Qt, add `-DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt` to the configure step.
 
 The GUI is optional. `-DPUMP_BUILD_GUI=OFF` builds the core and the full test suite with no Qt
 dependency at all; the build also degrades to headless automatically if Qt 6 is not found.
+
+Static analysis (clang-format and cppcheck, non-zero exit on any finding):
+
+```bash
+./scripts/analyze.sh
+```
 
 ## Architecture
 

@@ -5,3 +5,5 @@ PointerAlignment: Left
 AlwaysBreakTemplateDeclarations: Yes
 AllowShortFunctionsOnASingleLine: Inline
 SeparateDefinitionBlocks: Always
+# Section-divider comments are deliberate structure, not prose to be rewrapped.
+ReflowComments: false

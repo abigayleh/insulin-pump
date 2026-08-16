@@ -34,8 +34,7 @@ Status SafetyLimits::validate() const {
                      "Maximum single bolus exceeds the hourly ceiling"};
     }
     if (maxUnitsPerHour > maxUnitsPerDay) {
-        return Error{ErrorCode::InvalidTherapySettings,
-                     "Hourly ceiling exceeds the daily ceiling"};
+        return Error{ErrorCode::InvalidTherapySettings, "Hourly ceiling exceeds the daily ceiling"};
     }
     return ok();
 }
@@ -53,7 +52,8 @@ Result<DeliveryTicket> SafetyMonitor::authorize(const DeliveryRequest& request,
 
     // 1. The number itself must be one we can act on.
     if (!request.amount.isFinite()) {
-        return reject(request, Error{ErrorCode::NotFinite, "Requested dose is not a finite number"});
+        return reject(request,
+                      Error{ErrorCode::NotFinite, "Requested dose is not a finite number"});
     }
     if (request.amount < Units::zero()) {
         return reject(request, Error{ErrorCode::Negative, "Requested dose is negative"});
@@ -120,10 +120,9 @@ Status SafetyMonitor::authorizeBasalRate(UnitsPerHour rate) const {
 }
 
 void SafetyMonitor::reconcile(std::uint64_t authorizationId, Units actuallyDelivered) {
-    const auto it = std::find_if(charges_.begin(), charges_.end(), [authorizationId](
-                                                                      const Charge& c) {
-        return c.id == authorizationId;
-    });
+    const auto it =
+        std::find_if(charges_.begin(), charges_.end(),
+                     [authorizationId](const Charge& c) { return c.id == authorizationId; });
     if (it == charges_.end()) {
         return;
     }

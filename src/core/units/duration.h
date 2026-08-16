@@ -17,9 +17,7 @@ class Minutes {
 
     explicit constexpr Minutes(std::int64_t value) noexcept : value_(value) {}
 
-    static constexpr Minutes fromHours(std::int64_t hours) noexcept {
-        return Minutes{hours * 60};
-    }
+    static constexpr Minutes fromHours(std::int64_t hours) noexcept { return Minutes{hours * 60}; }
 
     static constexpr Minutes zero() noexcept { return Minutes{0}; }
 
@@ -58,15 +56,21 @@ class Minutes {
     std::int64_t value_ = 0;
 };
 
-constexpr Minutes minOf(Minutes a, Minutes b) noexcept { return a < b ? a : b; }
+constexpr Minutes minOf(Minutes a, Minutes b) noexcept {
+    return a < b ? a : b;
+}
 
-constexpr Minutes maxOf(Minutes a, Minutes b) noexcept { return a < b ? b : a; }
+constexpr Minutes maxOf(Minutes a, Minutes b) noexcept {
+    return a < b ? b : a;
+}
 
 /// Insulin accumulated by running a basal rate for a span of time.
 constexpr Units operator*(UnitsPerHour rate, Minutes span) noexcept {
     return Units{rate.count() * (static_cast<double>(span.count()) / 60.0)};
 }
 
-constexpr Units operator*(Minutes span, UnitsPerHour rate) noexcept { return rate * span; }
+constexpr Units operator*(Minutes span, UnitsPerHour rate) noexcept {
+    return rate * span;
+}
 
 } // namespace pump

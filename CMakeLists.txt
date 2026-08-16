@@ -31,6 +31,21 @@ if(PUMP_BUILD_GUI)
 endif()
 
 add_subdirectory(src/core)
+add_subdirectory(src/hal)
+add_subdirectory(src/app)
+if(PUMP_BUILD_GUI)
+    add_subdirectory(src/ui)
+endif()
+
+add_executable(pump_sim src/app/main.cpp)
+target_link_libraries(pump_sim PRIVATE pump_warnings)
+if(PUMP_BUILD_GUI)
+    # pump_ui links pump_app publicly, so it arrives transitively.
+    target_link_libraries(pump_sim PRIVATE pump_ui)
+    target_compile_definitions(pump_sim PRIVATE PUMP_GUI_ENABLED)
+else()
+    target_link_libraries(pump_sim PRIVATE pump_app)
+endif()
 
 if(BUILD_TESTING)
     enable_testing()

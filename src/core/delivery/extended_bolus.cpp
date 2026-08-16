@@ -37,8 +37,7 @@ Result<Units> ExtendedBolus::start(const ExtendedBolusPlan& plan, SimTime now) {
     duration_ = plan.duration;
     active_ = true;
 
-    log_.record(now, EventType::ExtendedBolusStarted, plan.total.count(),
-                "Extended bolus started");
+    log_.record(now, EventType::ExtendedBolusStarted, plan.total.count(), "Extended bolus started");
     return immediate;
 }
 
@@ -55,9 +54,9 @@ Units ExtendedBolus::takeDue(SimTime now) {
     // Linear over the duration. Computing owed-to-date and subtracting what has already been
     // accounted for — rather than accumulating per tick — means an irregular or missed tick
     // cannot drift the total away from the authorized amount.
-    const double progress =
-        elapsed >= duration_ ? 1.0 : static_cast<double>(elapsed.count()) /
-                                         static_cast<double>(duration_.count());
+    const double progress = elapsed >= duration_ ? 1.0
+                                                 : static_cast<double>(elapsed.count()) /
+                                                       static_cast<double>(duration_.count());
     const Units owedToDate = extendedTotal_ * progress;
 
     Units due = owedToDate - extendedDelivered_;

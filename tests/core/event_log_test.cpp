@@ -67,15 +67,24 @@ TEST(EventLogType, CountsAndFindsByType) {
 TEST(EventLogType, EveryEventTypeHasADescription) {
     // Guards against a new EventType being added with an empty or missing label.
     const EventType all[] = {
-        EventType::PumpStarted,           EventType::ModeChanged,
-        EventType::BolusRequested,        EventType::BolusAuthorized,
-        EventType::BolusRejected,         EventType::BolusDelivered,
-        EventType::ExtendedBolusStarted,  EventType::ExtendedBolusIncrement,
-        EventType::ExtendedBolusCompleted, EventType::ExtendedBolusCancelled,
-        EventType::BasalAuthorized,       EventType::BasalDelivered,
-        EventType::BasalRateChanged,      EventType::AlarmRaised,
-        EventType::AlarmAcknowledged,     EventType::AlertRaised,
-        EventType::AlertCleared,          EventType::ReservoirFilled,
+        EventType::PumpStarted,
+        EventType::ModeChanged,
+        EventType::BolusRequested,
+        EventType::BolusAuthorized,
+        EventType::BolusRejected,
+        EventType::BolusDelivered,
+        EventType::ExtendedBolusStarted,
+        EventType::ExtendedBolusIncrement,
+        EventType::ExtendedBolusCompleted,
+        EventType::ExtendedBolusCancelled,
+        EventType::BasalAuthorized,
+        EventType::BasalDelivered,
+        EventType::BasalRateChanged,
+        EventType::AlarmRaised,
+        EventType::AlarmAcknowledged,
+        EventType::AlertRaised,
+        EventType::AlertCleared,
+        EventType::ReservoirFilled,
         EventType::CgmReading,
     };
     for (EventType type : all) {

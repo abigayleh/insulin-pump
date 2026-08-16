@@ -48,7 +48,7 @@ TEST(TherapySettingsType, RejectsNonFiniteSettings) {
     EXPECT_EQ(s.validate().error().code(), ErrorCode::NotFinite);
 }
 
-// --- The formula ------------------------------------------------------------------------------
+// --- The formula -----------------------------------------------------------------------------
 
 TEST(BolusCalculator, CarbsOnlyAtTarget) {
     // 60 g ÷ 10 g/U = 6 U, no correction needed.
@@ -91,7 +91,7 @@ TEST(BolusCalculator, CorrectionIsNegativeBelowTarget) {
     EXPECT_EQ(result.value().recommended, Units{2.0});
 }
 
-// --- Clamping ----------------------------------------------------------------------------------
+// --- Clamping --------------------------------------------------------------------------------
 
 TEST(BolusCalculator, ClampsToZeroWhenIobExceedsTheRequirement) {
     // SAFETY: a negative recommendation has no physical meaning — insulin cannot be withdrawn.
@@ -119,13 +119,12 @@ TEST(BolusCalculator, NeverRecommendsANegativeDose) {
         for (double iob = 0.0; iob <= 12.0; iob += 2.0) {
             const auto result = calculateBolus(settings(), Grams{20.0}, MgPerDl{bg}, Units{iob});
             ASSERT_TRUE(result.isOk());
-            EXPECT_GE(result.value().recommended, Units::zero())
-                << "bg=" << bg << " iob=" << iob;
+            EXPECT_GE(result.value().recommended, Units::zero()) << "bg=" << bg << " iob=" << iob;
         }
     }
 }
 
-// --- Input rejection ------------------------------------------------------------------------------
+// --- Input rejection -------------------------------------------------------------------------
 
 TEST(BolusCalculator, RejectsNonFiniteInputs) {
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -143,18 +142,16 @@ TEST(BolusCalculator, RejectsNegativeCarbsAndNegativeIob) {
     EXPECT_EQ(
         calculateBolus(settings(), Grams{-10.0}, MgPerDl{110.0}, Units::zero()).error().code(),
         ErrorCode::Negative);
-    EXPECT_EQ(
-        calculateBolus(settings(), Grams{10.0}, MgPerDl{110.0}, Units{-1.0}).error().code(),
-        ErrorCode::Negative);
+    EXPECT_EQ(calculateBolus(settings(), Grams{10.0}, MgPerDl{110.0}, Units{-1.0}).error().code(),
+              ErrorCode::Negative);
 }
 
 TEST(BolusCalculator, RejectsANonPositiveGlucoseReading) {
     EXPECT_EQ(
         calculateBolus(settings(), Grams{10.0}, MgPerDl::zero(), Units::zero()).error().code(),
         ErrorCode::OutOfRange);
-    EXPECT_EQ(
-        calculateBolus(settings(), Grams{10.0}, MgPerDl{-50.0}, Units::zero()).error().code(),
-        ErrorCode::OutOfRange);
+    EXPECT_EQ(calculateBolus(settings(), Grams{10.0}, MgPerDl{-50.0}, Units::zero()).error().code(),
+              ErrorCode::OutOfRange);
 }
 
 TEST(BolusCalculator, RejectsInvalidSettingsBeforeCalculating) {

@@ -55,7 +55,7 @@ struct BolusRecord {
 /// consequential calculation in the codebase.
 class IOBTracker {
   public:
-    explicit IOBTracker(InsulinModel model) noexcept : model_(model) {}
+    explicit IOBTracker(const InsulinModel& model) noexcept : model_(model) {}
 
     /// Records a delivered dose. Non-finite, negative, and zero doses are ignored rather than
     /// stored — they cannot contribute to IOB, and keeping them would only grow the vector.

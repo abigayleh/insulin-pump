@@ -67,10 +67,10 @@ Units IOBTracker::iobAt(SimTime now) const {
 }
 
 void IOBTracker::prune(SimTime now) {
-    const InsulinModel& model = model_;
+    const Minutes duration = model_.duration();
     doses_.erase(std::remove_if(doses_.begin(), doses_.end(),
-                                [&model, now](const BolusRecord& dose) {
-                                    return (now - dose.at) >= model.duration();
+                                [duration, now](const BolusRecord& dose) {
+                                    return (now - dose.at) >= duration;
                                 }),
                  doses_.end());
 }

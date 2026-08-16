@@ -9,9 +9,12 @@ add_executable(pump_tests
     core/iob_tracker_test.cpp
     core/bolus_calculator_test.cpp
     core/extended_bolus_test.cpp
+    core/occlusion_detector_test.cpp
+    hal/simulated_devices_test.cpp
+    app/pump_controller_test.cpp
 )
 
-target_link_libraries(pump_tests PRIVATE pump_core pump_warnings GTest::gtest_main)
+target_link_libraries(pump_tests PRIVATE pump_app pump_warnings GTest::gtest_main)
 
 include(GoogleTest)
 gtest_discover_tests(pump_tests)

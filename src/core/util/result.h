@@ -21,8 +21,10 @@ class [[nodiscard]] Result {
   public:
     // Implicit on purpose: `return Units{3.0};` and `return Error{ErrorCode::Negative};` both
     // read cleanly at the call site, and T is never constructible from E in this codebase.
+    // cppcheck-suppress noExplicitConstructor
     Result(T value) : slot_(std::in_place_index<0>, std::move(value)) {}
 
+    // cppcheck-suppress noExplicitConstructor
     Result(E error) : slot_(std::in_place_index<1>, std::move(error)) {}
 
     bool isOk() const noexcept { return slot_.index() == 0; }
@@ -55,6 +57,8 @@ class [[nodiscard]] Result {
 /// An operation that either succeeds or reports why it did not.
 using Status = Result<Unit>;
 
-inline Status ok() noexcept { return Status(Unit{}); }
+inline Status ok() noexcept {
+    return Status(Unit{});
+}
 
 } // namespace pump

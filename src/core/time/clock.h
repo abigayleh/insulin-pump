@@ -22,9 +22,13 @@ class SimTime {
 
     constexpr std::int64_t minutesSinceEpoch() const noexcept { return value_; }
 
-    constexpr SimTime operator+(Minutes span) const noexcept { return SimTime{value_ + span.count()}; }
+    constexpr SimTime operator+(Minutes span) const noexcept {
+        return SimTime{value_ + span.count()};
+    }
 
-    constexpr SimTime operator-(Minutes span) const noexcept { return SimTime{value_ - span.count()}; }
+    constexpr SimTime operator-(Minutes span) const noexcept {
+        return SimTime{value_ - span.count()};
+    }
 
     constexpr Minutes operator-(SimTime rhs) const noexcept { return Minutes{value_ - rhs.value_}; }
 
@@ -74,7 +78,9 @@ class TimeOfDay {
 
     friend constexpr bool operator!=(TimeOfDay a, TimeOfDay b) noexcept { return !(a == b); }
 
-    friend constexpr bool operator<(TimeOfDay a, TimeOfDay b) noexcept { return a.value_ < b.value_; }
+    friend constexpr bool operator<(TimeOfDay a, TimeOfDay b) noexcept {
+        return a.value_ < b.value_;
+    }
 
     friend constexpr bool operator>(TimeOfDay a, TimeOfDay b) noexcept { return b < a; }
 

@@ -7,7 +7,7 @@
 namespace pump {
 namespace {
 
-// --- Model validation ----------------------------------------------------------------------
+// --- Model validation ------------------------------------------------------------------------
 
 TEST(InsulinModelType, RejectsNonPositiveDurationOrPeak) {
     EXPECT_EQ(InsulinModel::create(Minutes::zero(), Minutes{75}).error().code(),
@@ -33,7 +33,7 @@ TEST(InsulinModelType, RapidActingUsesTheExpectedParameters) {
     EXPECT_EQ(model.peak(), Minutes{75});
 }
 
-// --- Decay curve ---------------------------------------------------------------------------
+// --- Decay curve -----------------------------------------------------------------------------
 
 TEST(InsulinModelType, AllInsulinIsOnBoardAtTheMomentOfDelivery) {
     EXPECT_DOUBLE_EQ(InsulinModel::rapidActing().remainingFraction(Minutes::zero()), 1.0);
@@ -72,7 +72,7 @@ TEST(InsulinModelType, MostInsulinRemainsBeforeThePeak) {
     EXPECT_LT(model.remainingFraction(Minutes{250}), 0.1);
 }
 
-// --- Tracking ------------------------------------------------------------------------------
+// --- Tracking --------------------------------------------------------------------------------
 
 class IOBTrackerTest : public ::testing::Test {
   protected:

@@ -7,6 +7,7 @@ add_library(pump_core STATIC
     state/pump_state_machine.cpp
     safety/alarm_manager.cpp
     safety/safety_monitor.cpp
+    safety/occlusion_detector.cpp
     delivery/basal_profile.cpp
     delivery/basal_scheduler.cpp
     delivery/iob_tracker.cpp

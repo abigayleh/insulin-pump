@@ -7,9 +7,9 @@ namespace pump {
 
 /// The per-user parameters the bolus calculation depends on.
 struct TherapySettings {
-    GramsPerUnit icr{10.0};                 ///< Insulin-to-carb ratio, g/U.
-    MgPerDlPerUnit correctionFactor{50.0};  ///< Correction factor (CF / ISF), (mg/dL)/U.
-    MgPerDl targetBg{110.0};                ///< Setpoint the correction drives toward.
+    GramsPerUnit icr{10.0};                ///< Insulin-to-carb ratio, g/U.
+    MgPerDlPerUnit correctionFactor{50.0}; ///< Correction factor (CF / ISF), (mg/dL)/U.
+    MgPerDl targetBg{110.0};               ///< Setpoint the correction drives toward.
 
     Status validate() const;
 };
@@ -19,10 +19,10 @@ struct TherapySettings {
 /// The UI renders these fields rather than recomputing anything, which keeps therapy logic out of
 /// the presentation layer and means what the user sees is by construction what was calculated.
 struct BolusBreakdown {
-    Units carbPortion;        ///< carbs ÷ ICR
-    Units correctionPortion;  ///< (current BG − target BG) ÷ CF; negative below target
-    Units iobSubtracted;      ///< IOB deducted from the total
-    Units recommended;        ///< The final, clamped result
+    Units carbPortion;          ///< carbs ÷ ICR
+    Units correctionPortion;    ///< (current BG − target BG) ÷ CF; negative below target
+    Units iobSubtracted;        ///< IOB deducted from the total
+    Units recommended;          ///< The final, clamped result
     bool clampedAtZero = false; ///< True when the terms summed below zero
 };
 

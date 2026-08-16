@@ -63,8 +63,7 @@ class IEventSink {
     virtual void append(const EventRecord& record) = 0;
 
     /// Convenience wrapper; sequence numbering is the sink's responsibility.
-    void record(SimTime at, EventType type, double magnitude = 0.0,
-                const char* detail = nullptr) {
+    void record(SimTime at, EventType type, double magnitude = 0.0, const char* detail = nullptr) {
         EventRecord r;
         r.timestamp = at;
         r.type = type;

@@ -37,13 +37,9 @@ class Quantity {
         return Quantity{value_ - rhs.value_};
     }
 
-    constexpr Quantity operator*(double scalar) const noexcept {
-        return Quantity{value_ * scalar};
-    }
+    constexpr Quantity operator*(double scalar) const noexcept { return Quantity{value_ * scalar}; }
 
-    constexpr Quantity operator/(double scalar) const noexcept {
-        return Quantity{value_ / scalar};
-    }
+    constexpr Quantity operator/(double scalar) const noexcept { return Quantity{value_ / scalar}; }
 
     /// Same-dimension division yields a dimensionless ratio.
     constexpr double operator/(Quantity rhs) const noexcept { return value_ / rhs.value_; }
@@ -96,13 +92,18 @@ constexpr Quantity<Tag> clampTo(Quantity<Tag> v, Quantity<Tag> lo, Quantity<Tag>
     return minOf(maxOf(v, lo), hi);
 }
 
-// --- The dimensions ------------------------------------------------------------------------
+// --- The dimensions --------------------------------------------------------------------------
 
-struct UnitsTag {};          // insulin, U
-struct MgPerDlTag {};        // blood glucose concentration, mg/dL
-struct GramsTag {};          // carbohydrate, g
-struct UnitsPerHourTag {};   // basal rate, U/h
-struct GramsPerUnitTag {};   // insulin-to-carb ratio (ICR), g/U
+struct UnitsTag {}; // insulin, U
+
+struct MgPerDlTag {}; // blood glucose concentration, mg/dL
+
+struct GramsTag {}; // carbohydrate, g
+
+struct UnitsPerHourTag {}; // basal rate, U/h
+
+struct GramsPerUnitTag {}; // insulin-to-carb ratio (ICR), g/U
+
 struct MgPerDlPerUnitTag {}; // correction factor (CF / ISF), (mg/dL)/U
 
 using Units = Quantity<UnitsTag>;
@@ -112,7 +113,7 @@ using UnitsPerHour = Quantity<UnitsPerHourTag>;
 using GramsPerUnit = Quantity<GramsPerUnitTag>;
 using MgPerDlPerUnit = Quantity<MgPerDlPerUnitTag>;
 
-// --- Dimensional conversions ---------------------------------------------------------------
+// --- Dimensional conversions -----------------------------------------------------------------
 //
 // These are the only ways to cross between dimensions. Because they are the only ways, the two
 // halves of the bolus formula are checked by the compiler: carbs must be divided by an ICR and
@@ -138,7 +139,7 @@ constexpr Grams operator*(Units dose, GramsPerUnit icr) noexcept {
     return Grams{dose.count() * icr.count()};
 }
 
-// --- Validated construction ----------------------------------------------------------------
+// --- Validated construction ------------------------------------------------------------------
 
 /// Build a quantity from an untrusted double, rejecting anything not deliverable.
 ///

@@ -22,7 +22,7 @@ class ExtendedBolusTest : public ::testing::Test {
     ExtendedBolus extended{log};
 };
 
-// --- Plan validation ---------------------------------------------------------------------------
+// --- Plan validation -------------------------------------------------------------------------
 
 TEST_F(ExtendedBolusTest, RejectsANonPositiveTotal) {
     ExtendedBolusPlan p = plan();
@@ -58,7 +58,7 @@ TEST_F(ExtendedBolusTest, RejectsNonFinitePlans) {
     EXPECT_EQ(q.validate().error().code(), ErrorCode::NotFinite);
 }
 
-// --- Starting ------------------------------------------------------------------------------------
+// --- Starting --------------------------------------------------------------------------------
 
 TEST_F(ExtendedBolusTest, StartReturnsTheImmediatePortionAndSpreadsTheRest) {
     const auto immediate = extended.start(plan(), SimTime{0});
@@ -91,7 +91,7 @@ TEST_F(ExtendedBolusTest, AnInvalidPlanDoesNotStartAnything) {
     EXPECT_EQ(log.countOf(EventType::ExtendedBolusStarted), 0u);
 }
 
-// --- Accrual --------------------------------------------------------------------------------------
+// --- Accrual ---------------------------------------------------------------------------------
 
 TEST_F(ExtendedBolusTest, NothingIsDueBeforeAnyTimeHasPassed) {
     ASSERT_TRUE(extended.start(plan(), SimTime{0}).isOk());
@@ -177,7 +177,7 @@ TEST_F(ExtendedBolusTest, ABackwardClockAccruesNothing) {
     EXPECT_EQ(extended.takeDue(SimTime{30}), Units::zero());
 }
 
-// --- Cancellation ----------------------------------------------------------------------------------
+// --- Cancellation ----------------------------------------------------------------------------
 
 TEST_F(ExtendedBolusTest, CancellingAbandonsTheRemainder) {
     // SAFETY: an extended bolus does not survive a suspension. The undelivered remainder is

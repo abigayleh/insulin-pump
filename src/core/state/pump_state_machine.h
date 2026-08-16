@@ -55,9 +55,10 @@ class PumpStateMachine {
     Result<Mode> handle(ModeEvent event, SimTime at);
 
   private:
-    Result<Mode> nextFromStartup(ModeEvent event) const;
-    Result<Mode> nextFromManual(ModeEvent event) const;
-    Result<Mode> nextFromAutomated(ModeEvent event) const;
+    // The first three are pure functions of the event; only the suspended case consults state.
+    static Result<Mode> nextFromStartup(ModeEvent event);
+    static Result<Mode> nextFromManual(ModeEvent event);
+    static Result<Mode> nextFromAutomated(ModeEvent event);
     Result<Mode> nextFromSuspended(ModeEvent event) const;
 
     IEventSink& log_;

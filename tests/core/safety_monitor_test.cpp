@@ -40,8 +40,7 @@ class SafetyMonitorTest : public ::testing::Test {
         return limits;
     }
 
-    Result<DeliveryTicket> bolus(double units, std::int64_t atMinute,
-                                 double reservoir = 300.0) {
+    Result<DeliveryTicket> bolus(double units, std::int64_t atMinute, double reservoir = 300.0) {
         DeliveryRequest request;
         request.kind = DeliveryKind::Bolus;
         request.amount = Units{units};
@@ -117,7 +116,7 @@ TEST_F(SafetyMonitorTest, IssuesDistinctAuthorizationIds) {
     EXPECT_NE(first.value().authorizationId(), second.value().authorizationId());
 }
 
-// --- Malformed input rejects ------------------------------------------------------------------
+// --- Malformed input rejects -----------------------------------------------------------------
 
 TEST_F(SafetyMonitorTest, RejectsNaNDose) {
     auto result = bolus(std::numeric_limits<double>::quiet_NaN(), 0);
@@ -137,7 +136,7 @@ TEST_F(SafetyMonitorTest, RejectsNegativeDose) {
     EXPECT_EQ(result.error().code(), ErrorCode::Negative);
 }
 
-// --- Each safety limit rejects -----------------------------------------------------------------
+// --- Each safety limit rejects ---------------------------------------------------------------
 
 TEST_F(SafetyMonitorTest, RejectsABolusAboveTheSingleDoseCeiling) {
     auto result = bolus(10.01, 0);
@@ -245,7 +244,7 @@ TEST_F(SafetyMonitorTest, ARejectedDoseIsNotChargedAgainstTheLimits) {
     EXPECT_EQ(monitor.deliveredInLastHour(SimTime{0}), Units::zero());
 }
 
-// --- Basal rate ceiling -------------------------------------------------------------------------
+// --- Basal rate ceiling ----------------------------------------------------------------------
 
 TEST_F(SafetyMonitorTest, RejectsABasalRateAboveTheCeiling) {
     const Status result = monitor.authorizeBasalRate(UnitsPerHour{3.01});
@@ -259,8 +258,9 @@ TEST_F(SafetyMonitorTest, AcceptsABasalRateExactlyAtTheCeiling) {
 
 TEST_F(SafetyMonitorTest, RejectsNegativeAndNonFiniteBasalRates) {
     EXPECT_EQ(monitor.authorizeBasalRate(UnitsPerHour{-0.1}).error().code(), ErrorCode::Negative);
-    EXPECT_EQ(monitor.authorizeBasalRate(
-                     UnitsPerHour{std::numeric_limits<double>::quiet_NaN()}).error().code(),
+    EXPECT_EQ(monitor.authorizeBasalRate(UnitsPerHour{std::numeric_limits<double>::quiet_NaN()})
+                  .error()
+                  .code(),
               ErrorCode::NotFinite);
 }
 
@@ -269,7 +269,7 @@ TEST_F(SafetyMonitorTest, AcceptsAZeroBasalRate) {
     EXPECT_TRUE(monitor.authorizeBasalRate(UnitsPerHour::zero()).isOk());
 }
 
-// --- Kind-specific behaviour ---------------------------------------------------------------------
+// --- Kind-specific behaviour -----------------------------------------------------------------
 
 TEST_F(SafetyMonitorTest, BasalTicksAreNotSubjectToTheBolusIntervalOrDoseCeiling) {
     mustDeliver(1.0, 0);

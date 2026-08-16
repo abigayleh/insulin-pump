@@ -9,7 +9,7 @@
 namespace pump {
 namespace {
 
-// --- Type safety, proven at compile time ---------------------------------------------------
+// --- Type safety, proven at compile time -----------------------------------------------------
 //
 // These assertions are the point of the units layer. They fail the build, not a test run.
 
@@ -17,8 +17,8 @@ template <typename A, typename B, typename = void>
 struct CanAdd : std::false_type {};
 
 template <typename A, typename B>
-struct CanAdd<A, B, std::void_t<decltype(std::declval<A>() + std::declval<B>())>>
-    : std::true_type {};
+struct CanAdd<A, B, std::void_t<decltype(std::declval<A>() + std::declval<B>())>> : std::true_type {
+};
 
 template <typename A, typename B, typename = void>
 struct CanDivide : std::false_type {};
@@ -43,7 +43,7 @@ static_assert(std::is_same_v<decltype(MgPerDl{} / MgPerDlPerUnit{}), Units>);
 static_assert(!CanDivide<Grams, MgPerDlPerUnit>::value, "Carbs ÷ correction factor is nonsense");
 static_assert(!CanDivide<MgPerDl, GramsPerUnit>::value, "Glucose ÷ ICR is nonsense");
 
-// --- Arithmetic ----------------------------------------------------------------------------
+// --- Arithmetic ------------------------------------------------------------------------------
 
 TEST(Quantity, DefaultConstructsToZero) {
     EXPECT_EQ(Units{}, Units::zero());
@@ -80,7 +80,7 @@ TEST(Quantity, ClampsToRange) {
     EXPECT_EQ(clampTo(Units{2.0}, Units{1.0}, Units{3.0}), Units{2.0});
 }
 
-// --- Dimensional conversions ---------------------------------------------------------------
+// --- Dimensional conversions -----------------------------------------------------------------
 
 TEST(Dimensions, CarbPortionIsCarbsOverIcr) {
     // 60 g of carbohydrate at an ICR of 10 g/U requires 6 U.
@@ -106,7 +106,7 @@ TEST(Dimensions, BasalRateOverTimeAccumulatesInsulin) {
     EXPECT_DOUBLE_EQ((UnitsPerHour{1.0} * Minutes::zero()).count(), 0.0);
 }
 
-// --- Validated construction ----------------------------------------------------------------
+// --- Validated construction ------------------------------------------------------------------
 
 TEST(Checked, AcceptsFiniteNonNegative) {
     const auto r = checked<UnitsTag>(3.5);
@@ -145,7 +145,7 @@ TEST(CheckedSigned, PermitsNegativeButNotNaN) {
     EXPECT_FALSE(checkedSigned<MgPerDlTag>(std::numeric_limits<double>::quiet_NaN()).isOk());
 }
 
-// --- Duration ------------------------------------------------------------------------------
+// --- Duration --------------------------------------------------------------------------------
 
 TEST(MinutesType, ConvertsFromHours) {
     EXPECT_EQ(Minutes::fromHours(3), Minutes{180});

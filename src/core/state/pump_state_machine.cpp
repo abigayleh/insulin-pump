@@ -51,7 +51,7 @@ bool PumpStateMachine::deliveryPermitted() const noexcept {
     return false;
 }
 
-Result<Mode> PumpStateMachine::nextFromStartup(ModeEvent event) const {
+Result<Mode> PumpStateMachine::nextFromStartup(ModeEvent event) {
     switch (event) {
     case ModeEvent::SelfTestPassed:
         return Mode::Manual;
@@ -70,7 +70,7 @@ Result<Mode> PumpStateMachine::nextFromStartup(ModeEvent event) const {
     return Error{ErrorCode::InvalidTransition};
 }
 
-Result<Mode> PumpStateMachine::nextFromManual(ModeEvent event) const {
+Result<Mode> PumpStateMachine::nextFromManual(ModeEvent event) {
     switch (event) {
     case ModeEvent::UserSelectedAutomated:
         return Mode::AutomatedDelivery;
@@ -90,7 +90,7 @@ Result<Mode> PumpStateMachine::nextFromManual(ModeEvent event) const {
     return Error{ErrorCode::InvalidTransition};
 }
 
-Result<Mode> PumpStateMachine::nextFromAutomated(ModeEvent event) const {
+Result<Mode> PumpStateMachine::nextFromAutomated(ModeEvent event) {
     switch (event) {
     case ModeEvent::UserSelectedManual:
         return Mode::Manual;
