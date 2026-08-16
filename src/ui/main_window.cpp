@@ -32,17 +32,16 @@ QString twoDigit(std::int64_t value) {
     return QStringLiteral("%1").arg(value, 2, 10, QLatin1Char('0'));
 }
 
-/// Nav entry. Screens that do not exist yet are drawn in the design's own inactive treatment and
-/// disabled — visibly not-yet-built, rather than a button that silently does nothing.
-QPushButton* navButton(const QString& text, bool active, bool implemented) {
+/// Nav entry for a screen that exists.
+///
+/// The design's nav also lists SCENARIOS, EVENT LOG and TRACEABILITY. Only screens that are built
+/// appear here: a tab for something unbuilt is a promise the program cannot keep, and a disabled
+/// one is no better — it still advertises a feature. Tabs come back as the screens do.
+QPushButton* navButton(const QString& text, bool active) {
     auto* button = new QPushButton(text);
     button->setFont(theme::mono(11, QFont::Normal, 0.1));
     button->setFlat(true);
     setButtonVariant(button, active ? theme::kBtnNavActive : theme::kBtnNav);
-    if (!implemented) {
-        button->setEnabled(false);
-        button->setToolTip(QStringLiteral("Not implemented in this build"));
-    }
     return button;
 }
 
@@ -120,12 +119,7 @@ QWidget* MainWindow::buildChrome() {
     layout->addWidget(product);
     layout->addSpacing(22);
 
-    // The design's nav also lists EVENT LOG. It is deliberately absent here: the log is already
-    // on this screen, in the instrument column, so a greyed-out tab for it would say a working
-    // feature is missing. A disabled tab means not built — it must not mean "built, but elsewhere".
-    layout->addWidget(navButton(QStringLiteral("DEVICE"), true, true));
-    layout->addWidget(navButton(QStringLiteral("SCENARIOS"), false, false));
-    layout->addWidget(navButton(QStringLiteral("TRACEABILITY"), false, false));
+    layout->addWidget(navButton(QStringLiteral("DEVICE"), true));
     layout->addStretch();
 
     layout->addWidget(monoLabel(QStringLiteral("CGM SEED"), 11, theme::kTextLabel));
