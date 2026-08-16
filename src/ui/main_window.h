@@ -5,21 +5,25 @@
 #include <QMainWindow>
 
 class QLabel;
-class QProgressBar;
 class QPushButton;
-class QTableWidget;
 class QTimer;
-class QDoubleSpinBox;
-class QCheckBox;
 
 namespace pump::ui {
 
-/// The pump's home screen.
+class DeviceFace;
+class ConditionCard;
+class StateMachinePanel;
+class IobPanel;
+class BasalPanel;
+class EventLogPanel;
+
+/// The engineering console: the device under test on the left, instrumented from the same run on
+/// the right.
 ///
-/// SAFETY: this class contains no therapy logic. It renders `PumpStatus` snapshots and forwards
-/// user intents to `PumpController`; it never computes a dose, never touches the motor, and never
-/// decides whether something is permitted. Any arithmetic here would be a second implementation
-/// of a calculation that already exists in `core`.
+/// SAFETY: presentation only. Every user intent is forwarded to `app::PumpController`, which puts
+/// it through `SafetyMonitor` before anything can reach the motor. Nothing here computes a dose or
+/// decides whether one is permitted — it renders what the controller reports, and surfaces
+/// refusals verbatim rather than interpreting them.
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -29,45 +33,35 @@ class MainWindow : public QMainWindow {
   private slots:
     void onTick();
     void openBolusWizard();
-    void toggleSuspend();
-    void toggleMode();
+    void openDeviceMenu();
+    void openInjectMenu();
+    void stepOnce();
+    void forceFault();
+    void togglePaused();
     void acknowledgeAlarms();
 
   private:
-    QWidget* buildStatusPanel();
-    QWidget* buildSimulationPanel();
+    QWidget* buildSafetyStrip();
+    QWidget* buildChrome();
+    QWidget* buildDeviceColumn();
+    QWidget* buildInstrumentColumn();
     void refresh();
-    void refreshEventLog();
 
     app::PumpController& controller_;
     QTimer* timer_;
-    std::size_t loggedRows_ = 0;
+    bool paused_ = false;
 
-    QLabel* disclaimerLabel_;
     QLabel* clockLabel_;
-    QLabel* modeLabel_;
-    QLabel* glucoseLabel_;
-    QLabel* iobLabel_;
-    QLabel* basalLabel_;
-    QLabel* reservoirLabel_;
-    QLabel* batteryLabel_;
-    QLabel* extendedLabel_;
-    QProgressBar* reservoirBar_;
-    QProgressBar* batteryBar_;
+    QLabel* runStateLabel_;
+    QPushButton* pauseButton_;
+    QPushButton* injectButton_;
 
-    QWidget* alarmBanner_;
-    QLabel* alarmLabel_;
-    QPushButton* acknowledgeButton_;
-
-    QPushButton* bolusButton_;
-    QPushButton* suspendButton_;
-    QPushButton* modeButton_;
-
-    QTableWidget* eventTable_;
-
-    QDoubleSpinBox* efficiencyInput_;
-    QCheckBox* cgmSignalInput_;
-    QDoubleSpinBox* batteryInput_;
+    DeviceFace* deviceFace_;
+    ConditionCard* conditionCard_;
+    StateMachinePanel* statePanel_;
+    IobPanel* iobPanel_;
+    BasalPanel* basalPanel_;
+    EventLogPanel* eventPanel_;
 };
 
 } // namespace pump::ui

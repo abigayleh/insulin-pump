@@ -1,18 +1,18 @@
 #include "ui/main_window.h"
 
 #include "ui/bolus_wizard_dialog.h"
+#include "ui/device_face.h"
+#include "ui/instrument_panels.h"
+#include "ui/theme.h"
+#include "ui/ui_primitives.h"
 
-#include <QCheckBox>
-#include <QDoubleSpinBox>
-#include <QFormLayout>
-#include <QGridLayout>
-#include <QGroupBox>
+#include <QAction>
+#include <QCursor>
 #include <QHBoxLayout>
-#include <QHeaderView>
 #include <QLabel>
-#include <QProgressBar>
+#include <QMenu>
 #include <QPushButton>
-#include <QTableWidget>
+#include <QStatusBar>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -20,325 +20,356 @@ namespace pump::ui {
 
 namespace {
 
-/// One real second of wall time advances the simulation by this much.
+/// One real second advances the simulation by this much.
 constexpr std::int64_t kSimMinutesPerTick = 5;
 constexpr int kTickIntervalMs = 1000;
+constexpr std::int64_t kAccelerationFactor = kSimMinutesPerTick * 60 / (kTickIntervalMs / 1000);
 
-QString formatClock(SimTime now) {
-    const TimeOfDay tod = TimeOfDay::from(now);
-    const std::int64_t day = now.minutesSinceEpoch() / kMinutesPerDay;
-    return QStringLiteral("Day %1  %2:%3")
-        .arg(day + 1)
-        .arg(tod.hour(), 2, 10, QLatin1Char('0'))
-        .arg(tod.minute(), 2, 10, QLatin1Char('0'));
+constexpr int kDeviceColumnWidth = 430;
+constexpr int kIobPanelWidth = 260;
+
+QString twoDigit(std::int64_t value) {
+    return QStringLiteral("%1").arg(value, 2, 10, QLatin1Char('0'));
 }
 
-QLabel* makeReadout(const QString& initial, int pointSizeDelta, bool bold = false) {
-    auto* label = new QLabel(initial);
-    QFont f = label->font();
-    f.setPointSize(f.pointSize() + pointSizeDelta);
-    f.setBold(bold);
-    label->setFont(f);
-    return label;
+/// Nav entry. Screens that do not exist yet are drawn in the design's own inactive treatment and
+/// disabled — visibly not-yet-built, rather than a button that silently does nothing.
+QPushButton* navButton(const QString& text, bool active, bool implemented) {
+    auto* button = new QPushButton(text);
+    button->setFont(theme::mono(11, QFont::Normal, 0.1));
+    button->setFlat(true);
+    setButtonVariant(button, active ? theme::kBtnNavActive : theme::kBtnNav);
+    if (!implemented) {
+        button->setEnabled(false);
+        button->setToolTip(QStringLiteral("Not implemented in this build"));
+    }
+    return button;
+}
+
+QLabel* statusDot(const char* colorToken) {
+    auto* dot = new QLabel;
+    dot->setFixedSize(6, 6);
+    dot->setStyleSheet(
+        QStringLiteral("background: %1; border-radius: 3px;").arg(QLatin1String(colorToken)));
+    return dot;
 }
 
 } // namespace
 
 MainWindow::MainWindow(app::PumpController& controller, QWidget* parent)
     : QMainWindow(parent), controller_(controller) {
-    setWindowTitle(QStringLiteral("Insulin Pump Simulator — not a medical device"));
+    setWindowTitle(QStringLiteral("pump_sim — simulation only, not a medical device"));
 
     auto* central = new QWidget;
-    auto* layout = new QVBoxLayout(central);
+    auto* root = new QVBoxLayout(central);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
-    // SAFETY: the disclaimer is part of the permanent chrome, not a dismissible dialog. It is
-    // visible on every screen for as long as the program runs.
-    disclaimerLabel_ = new QLabel(
-        QStringLiteral("SIMULATION ONLY — NOT A MEDICAL DEVICE. Never use to make a therapy "
-                       "decision."));
-    disclaimerLabel_->setAlignment(Qt::AlignCenter);
-    disclaimerLabel_->setStyleSheet(
-        QStringLiteral("background:#7f1d1d; color:white; font-weight:bold; padding:6px;"));
-    layout->addWidget(disclaimerLabel_);
+    root->addWidget(buildSafetyStrip());
+    root->addWidget(buildChrome());
 
-    // Alarm banner, shown only while something is unacknowledged.
-    alarmBanner_ = new QWidget;
-    alarmBanner_->setStyleSheet(QStringLiteral("background:#b45309; color:white;"));
-    auto* alarmLayout = new QHBoxLayout(alarmBanner_);
-    alarmLabel_ = new QLabel;
-    QFont alarmFont = alarmLabel_->font();
-    alarmFont.setBold(true);
-    alarmLabel_->setFont(alarmFont);
-    acknowledgeButton_ = new QPushButton(QStringLiteral("Acknowledge"));
-    alarmLayout->addWidget(alarmLabel_, 1);
-    alarmLayout->addWidget(acknowledgeButton_);
-    alarmBanner_->hide();
-    layout->addWidget(alarmBanner_);
-
-    layout->addWidget(buildStatusPanel());
-
-    auto* actions = new QHBoxLayout;
-    bolusButton_ = new QPushButton(QStringLiteral("Bolus…"));
-    suspendButton_ = new QPushButton(QStringLiteral("Suspend delivery"));
-    modeButton_ = new QPushButton(QStringLiteral("Switch to automated"));
-    actions->addWidget(bolusButton_);
-    actions->addWidget(suspendButton_);
-    actions->addWidget(modeButton_);
-    layout->addLayout(actions);
-
-    layout->addWidget(buildSimulationPanel());
-
-    eventTable_ = new QTableWidget(0, 4);
-    eventTable_->setHorizontalHeaderLabels({QStringLiteral("#"), QStringLiteral("Time"),
-                                            QStringLiteral("Event"), QStringLiteral("Amount")});
-    eventTable_->horizontalHeader()->setStretchLastSection(true);
-    eventTable_->verticalHeader()->setVisible(false);
-    eventTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    eventTable_->setSelectionMode(QAbstractItemView::NoSelection);
-    eventTable_->setMinimumHeight(200);
-
-    auto* logBox = new QGroupBox(QStringLiteral("Event log (append-only)"));
-    auto* logLayout = new QVBoxLayout(logBox);
-    logLayout->addWidget(eventTable_);
-    layout->addWidget(logBox, 1);
+    auto* body = new QWidget;
+    auto* bodyLayout = new QHBoxLayout(body);
+    bodyLayout->setContentsMargins(20, 20, 20, 20);
+    bodyLayout->setSpacing(20);
+    bodyLayout->addWidget(buildDeviceColumn(), 0);
+    bodyLayout->addWidget(buildInstrumentColumn(), 1);
+    root->addWidget(body, 1);
 
     setCentralWidget(central);
-    resize(760, 900);
-
-    connect(bolusButton_, &QPushButton::clicked, this, &MainWindow::openBolusWizard);
-    connect(suspendButton_, &QPushButton::clicked, this, &MainWindow::toggleSuspend);
-    connect(modeButton_, &QPushButton::clicked, this, &MainWindow::toggleMode);
-    connect(acknowledgeButton_, &QPushButton::clicked, this, &MainWindow::acknowledgeAlarms);
+    resize(1440, 900);
 
     timer_ = new QTimer(this);
     connect(timer_, &QTimer::timeout, this, &MainWindow::onTick);
     timer_->start(kTickIntervalMs);
 
     refresh();
-    refreshEventLog();
 }
 
-QWidget* MainWindow::buildStatusPanel() {
-    auto* box = new QGroupBox(QStringLiteral("Status"));
-    auto* grid = new QGridLayout(box);
+QWidget* MainWindow::buildSafetyStrip() {
+    // SAFETY: permanent chrome, not a dismissible dialog. Visible for as long as the program runs.
+    QFrame* strip = surface(theme::kRoleSafetyStrip);
+    strip->setFixedHeight(26);
 
-    clockLabel_ = makeReadout(QString(), 0);
-    modeLabel_ = makeReadout(QString(), 1, true);
-    glucoseLabel_ = makeReadout(QStringLiteral("—"), 18, true);
-    iobLabel_ = makeReadout(QStringLiteral("—"), 4);
-    basalLabel_ = makeReadout(QStringLiteral("—"), 4);
-    extendedLabel_ = makeReadout(QString(), 0);
-    reservoirLabel_ = new QLabel;
-    batteryLabel_ = new QLabel;
+    auto* layout = new QHBoxLayout(strip);
+    layout->setContentsMargins(16, 0, 16, 0);
 
-    reservoirBar_ = new QProgressBar;
-    reservoirBar_->setRange(0, 100);
-    reservoirBar_->setTextVisible(false);
-    batteryBar_ = new QProgressBar;
-    batteryBar_->setRange(0, 100);
-    batteryBar_->setTextVisible(false);
-
-    grid->addWidget(clockLabel_, 0, 0);
-    grid->addWidget(modeLabel_, 0, 1, 1, 2, Qt::AlignRight);
-
-    grid->addWidget(glucoseLabel_, 1, 0, 2, 1);
-    grid->addWidget(new QLabel(QStringLiteral("mg/dL")), 3, 0);
-
-    grid->addWidget(new QLabel(QStringLiteral("Insulin on board")), 1, 1);
-    grid->addWidget(iobLabel_, 2, 1);
-    grid->addWidget(new QLabel(QStringLiteral("Active basal")), 1, 2);
-    grid->addWidget(basalLabel_, 2, 2);
-
-    grid->addWidget(extendedLabel_, 4, 0, 1, 3);
-
-    grid->addWidget(new QLabel(QStringLiteral("Reservoir")), 5, 0);
-    grid->addWidget(reservoirBar_, 5, 1);
-    grid->addWidget(reservoirLabel_, 5, 2);
-    grid->addWidget(new QLabel(QStringLiteral("Battery")), 6, 0);
-    grid->addWidget(batteryBar_, 6, 1);
-    grid->addWidget(batteryLabel_, 6, 2);
-
-    return box;
+    layout->addWidget(
+        monoLabel(QStringLiteral("▲ SIMULATION ONLY — NOT A MEDICAL DEVICE — NOT FOR CLINICAL USE"),
+                  10, theme::kAlert, QFont::Normal, 0.16));
+    layout->addStretch();
+    layout->addWidget(monoLabel(QStringLiteral("NO V&V · NO HARDWARE ATTACHED"), 10,
+                                theme::kAlertDim, QFont::Normal, 0.16));
+    return strip;
 }
 
-QWidget* MainWindow::buildSimulationPanel() {
-    auto* box = new QGroupBox(QStringLiteral("Fault injection (simulation controls)"));
-    auto* form = new QFormLayout(box);
+QWidget* MainWindow::buildChrome() {
+    QFrame* chrome = surface(theme::kRoleChrome);
+    chrome->setFixedHeight(50);
 
-    efficiencyInput_ = new QDoubleSpinBox;
-    efficiencyInput_->setRange(0.0, 1.0);
-    efficiencyInput_->setSingleStep(0.1);
-    efficiencyInput_->setValue(1.0);
-    efficiencyInput_->setToolTip(
-        QStringLiteral("Fraction of commanded insulin the motor actually moves. Below 1.0 the "
-                       "shortfall accumulates until the occlusion detector trips."));
+    auto* layout = new QHBoxLayout(chrome);
+    layout->setContentsMargins(16, 0, 16, 0);
+    layout->setSpacing(2);
 
-    batteryInput_ = new QDoubleSpinBox;
-    batteryInput_->setRange(0.0, 1.0);
-    batteryInput_->setSingleStep(0.05);
-    batteryInput_->setValue(1.0);
+    auto* product = new QLabel(QStringLiteral("pump_sim<span style='color:%1'>/%2</span>")
+                                   .arg(QLatin1String(theme::kTextDim))
+                                   .arg(QStringLiteral(PUMP_SIM_VERSION)));
+    product->setTextFormat(Qt::RichText);
+    product->setFont(theme::mono(13, QFont::DemiBold));
+    product->setStyleSheet(QStringLiteral("color: %1;").arg(QLatin1String(theme::kText)));
+    layout->addWidget(product);
+    layout->addSpacing(22);
 
-    cgmSignalInput_ = new QCheckBox(QStringLiteral("CGM signal present"));
-    cgmSignalInput_->setChecked(true);
+    layout->addWidget(navButton(QStringLiteral("DEVICE"), true, true));
+    layout->addWidget(navButton(QStringLiteral("SCENARIOS"), false, false));
+    layout->addWidget(navButton(QStringLiteral("EVENT LOG"), false, false));
+    layout->addWidget(navButton(QStringLiteral("TRACEABILITY"), false, false));
+    layout->addStretch();
 
-    auto* refillButton = new QPushButton(QStringLiteral("Refill reservoir"));
+    layout->addWidget(monoLabel(QStringLiteral("CGM SEED"), 11, theme::kTextLabel));
+    layout->addSpacing(6);
+    layout->addWidget(
+        monoLabel(QStringLiteral("0x%1").arg(controller_.cgmSeed(), 0, 16), 11, theme::kText));
+    layout->addSpacing(16);
 
-    form->addRow(QStringLiteral("Motor efficiency"), efficiencyInput_);
-    form->addRow(QStringLiteral("Battery charge"), batteryInput_);
-    form->addRow(QString(), cgmSignalInput_);
-    form->addRow(QString(), refillButton);
+    layout->addWidget(monoLabel(QStringLiteral("SIM CLOCK"), 11, theme::kTextLabel));
+    layout->addSpacing(6);
+    clockLabel_ = monoLabel(QString(), 11, theme::kText);
+    layout->addWidget(clockLabel_);
+    layout->addSpacing(16);
 
-    connect(efficiencyInput_, &QDoubleSpinBox::valueChanged, this,
-            [this](double v) { controller_.setDeliveryEfficiency(v); });
-    connect(batteryInput_, &QDoubleSpinBox::valueChanged, this,
-            [this](double v) { controller_.setBatteryFraction(v); });
-    connect(cgmSignalInput_, &QCheckBox::toggled, this,
-            [this](bool on) { controller_.setCgmSignalPresent(on); });
-    connect(refillButton, &QPushButton::clicked, this, [this] {
-        controller_.refillReservoir();
-        refresh();
-        refreshEventLog();
-    });
+    layout->addWidget(monoLabel(QStringLiteral("RATE"), 11, theme::kTextLabel));
+    layout->addSpacing(6);
+    layout->addWidget(monoLabel(QStringLiteral("×%1").arg(kAccelerationFactor), 11, theme::kText));
+    layout->addSpacing(16);
 
-    return box;
+    layout->addWidget(statusDot(theme::kGood));
+    layout->addSpacing(6);
+    runStateLabel_ = monoLabel(QStringLiteral("RUNNING"), 11, theme::kTextLabel);
+    layout->addWidget(runStateLabel_);
+    layout->addSpacing(12);
+
+    // Beyond the mockup: the design shows RUNNING as a status, but STEP 5 min is only meaningful
+    // if the clock can be held still.
+    pauseButton_ = new QPushButton(QStringLiteral("PAUSE"));
+    pauseButton_->setFont(theme::mono(10, QFont::Normal, 0.1));
+    setButtonVariant(pauseButton_, theme::kBtnGhost);
+    connect(pauseButton_, &QPushButton::clicked, this, &MainWindow::togglePaused);
+    layout->addWidget(pauseButton_);
+
+    return chrome;
+}
+
+QWidget* MainWindow::buildDeviceColumn() {
+    QFrame* column = surface(theme::kRoleDeviceColumn);
+    column->setFixedWidth(kDeviceColumnWidth);
+
+    auto* layout = new QVBoxLayout(column);
+    layout->setContentsMargins(20, 20, 20, 20);
+    layout->setSpacing(14);
+
+    auto* header = new QHBoxLayout;
+    header->addWidget(captionLabel(QStringLiteral("Device under test")));
+    header->addStretch();
+    header->addWidget(captionLabel(QStringLiteral("ui/ — presentation only"), theme::kTextDim));
+    layout->addLayout(header);
+
+    deviceFace_ = new DeviceFace(controller_);
+    connect(deviceFace_, &DeviceFace::bolusRequested, this, &MainWindow::openBolusWizard);
+    connect(deviceFace_, &DeviceFace::menuRequested, this, &MainWindow::openDeviceMenu);
+    layout->addWidget(deviceFace_, 0, Qt::AlignHCenter);
+
+    layout->addStretch();
+
+    auto* harness = new QHBoxLayout;
+    harness->setSpacing(8);
+
+    injectButton_ = new QPushButton(QStringLiteral("INJECT EVENT"));
+    injectButton_->setFont(theme::mono(10, QFont::Normal, 0.08));
+    setButtonVariant(injectButton_, theme::kBtnGhost);
+    connect(injectButton_, &QPushButton::clicked, this, &MainWindow::openInjectMenu);
+
+    auto* step = new QPushButton(QStringLiteral("STEP 5 min"));
+    step->setFont(theme::mono(10, QFont::Normal, 0.08));
+    setButtonVariant(step, theme::kBtnGhost);
+    connect(step, &QPushButton::clicked, this, &MainWindow::stepOnce);
+
+    auto* fault = new QPushButton(QStringLiteral("FORCE FAULT"));
+    fault->setFont(theme::mono(10, QFont::Normal, 0.08));
+    setButtonVariant(fault, theme::kBtnDanger);
+    connect(fault, &QPushButton::clicked, this, &MainWindow::forceFault);
+
+    harness->addWidget(injectButton_);
+    harness->addWidget(step);
+    harness->addWidget(fault);
+    layout->addLayout(harness);
+
+    return column;
+}
+
+QWidget* MainWindow::buildInstrumentColumn() {
+    auto* column = new QWidget;
+    auto* layout = new QVBoxLayout(column);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(20);
+
+    conditionCard_ = new ConditionCard(controller_);
+    connect(conditionCard_, &ConditionCard::acknowledged, this, &MainWindow::acknowledgeAlarms);
+    layout->addWidget(conditionCard_);
+
+    auto* topRow = new QHBoxLayout;
+    topRow->setSpacing(20);
+    statePanel_ = new StateMachinePanel(controller_);
+    iobPanel_ = new IobPanel(controller_);
+    iobPanel_->setFixedWidth(kIobPanelWidth);
+    topRow->addWidget(statePanel_, 1);
+    topRow->addWidget(iobPanel_, 0);
+    layout->addLayout(topRow);
+
+    basalPanel_ = new BasalPanel(controller_);
+    layout->addWidget(basalPanel_);
+
+    eventPanel_ = new EventLogPanel(controller_);
+    layout->addWidget(eventPanel_, 1);
+
+    return column;
 }
 
 void MainWindow::onTick() {
     controller_.tick(Minutes{kSimMinutesPerTick});
     refresh();
-    refreshEventLog();
 }
 
-void MainWindow::refresh() {
-    const app::PumpStatus s = controller_.status();
-
-    clockLabel_->setText(formatClock(s.now));
-    modeLabel_->setText(QString::fromUtf8(describe(s.mode)));
-    modeLabel_->setStyleSheet(s.deliveryPermitted ? QStringLiteral("color:#15803d;")
-                                                  : QStringLiteral("color:#b91c1c;"));
-
-    glucoseLabel_->setText(s.glucoseValid ? QString::number(s.glucose.count(), 'f', 0)
-                                          : QStringLiteral("- - -"));
-    iobLabel_->setText(QString::number(s.iob.count(), 'f', 2) + QStringLiteral(" U"));
-    basalLabel_->setText(QString::number(s.activeBasalRate.count(), 'f', 2) +
-                         QStringLiteral(" U/h"));
-
-    if (s.extendedBolusActive) {
-        extendedLabel_->setText(QStringLiteral("Extended bolus running — %1 U remaining")
-                                    .arg(s.extendedBolusRemaining.count(), 0, 'f', 2));
-    } else {
-        extendedLabel_->clear();
-    }
-
-    const double reservoirFraction =
-        s.reservoirCapacity > Units::zero() ? s.reservoirRemaining / s.reservoirCapacity : 0.0;
-    reservoirBar_->setValue(static_cast<int>(reservoirFraction * 100.0));
-    reservoirLabel_->setText(QString::number(s.reservoirRemaining.count(), 'f', 1) +
-                             QStringLiteral(" U"));
-
-    batteryBar_->setValue(static_cast<int>(s.batteryFraction * 100.0));
-    batteryLabel_->setText(QString::number(s.batteryFraction * 100.0, 'f', 0) +
-                           QStringLiteral(" %"));
-
-    // Alarms and alerts are surfaced differently: an alarm holds the banner open until it is
-    // acknowledged, an alert is listed but does not demand anything.
-    QStringList alarmText;
-    QStringList alertText;
-    for (const ActiveAlarm& a : controller_.alarms().active()) {
-        if (a.severity == Severity::Alarm) {
-            alarmText << QString::fromUtf8(describe(a.code)) +
-                             (a.acknowledged ? QStringLiteral(" (acknowledged)") : QString());
-        } else {
-            alertText << QString::fromUtf8(describe(a.code));
-        }
-    }
-
-    if (s.alarmPending) {
-        alarmLabel_->setText(QStringLiteral("ALARM: ") + alarmText.join(QStringLiteral(", ")) +
-                             QStringLiteral(" — delivery suspended"));
-        alarmBanner_->show();
-        acknowledgeButton_->setEnabled(true);
-    } else if (!alertText.isEmpty()) {
-        alarmLabel_->setText(QStringLiteral("Alert: ") + alertText.join(QStringLiteral(", ")));
-        alarmBanner_->show();
-        acknowledgeButton_->setEnabled(false);
-    } else {
-        alarmBanner_->hide();
-    }
-
-    suspendButton_->setText(s.deliveryPermitted ? QStringLiteral("Suspend delivery")
-                                                : QStringLiteral("Resume delivery"));
-    modeButton_->setText(s.mode == Mode::AutomatedDelivery ? QStringLiteral("Switch to manual")
-                                                           : QStringLiteral("Switch to automated"));
-    bolusButton_->setEnabled(s.deliveryPermitted);
+void MainWindow::stepOnce() {
+    controller_.tick(Minutes{kSimMinutesPerTick});
+    refresh();
 }
 
-void MainWindow::refreshEventLog() {
-    const std::vector<EventRecord>& records = controller_.log().records();
-    // Append only what is new — the log itself never rewrites history, and neither does the view.
-    for (std::size_t i = loggedRows_; i < records.size(); ++i) {
-        const EventRecord& r = records[i];
-        const int row = eventTable_->rowCount();
-        eventTable_->insertRow(row);
-        eventTable_->setItem(row, 0, new QTableWidgetItem(QString::number(r.sequence)));
-        eventTable_->setItem(row, 1, new QTableWidgetItem(formatClock(r.timestamp)));
-        eventTable_->setItem(
-            row, 2,
-            new QTableWidgetItem(QString::fromUtf8(describe(r.type)) +
-                                 (r.detail != nullptr
-                                      ? QStringLiteral(" — ") + QString::fromUtf8(r.detail)
-                                      : QString())));
-        eventTable_->setItem(row, 3,
-                             new QTableWidgetItem(r.magnitude != 0.0
-                                                      ? QString::number(r.magnitude, 'f', 3)
-                                                      : QString()));
+void MainWindow::togglePaused() {
+    paused_ = !paused_;
+    if (paused_) {
+        timer_->stop();
+    } else {
+        timer_->start(kTickIntervalMs);
     }
-    if (records.size() != loggedRows_) {
-        loggedRows_ = records.size();
-        eventTable_->scrollToBottom();
-    }
+    pauseButton_->setText(paused_ ? QStringLiteral("RUN") : QStringLiteral("PAUSE"));
+    refresh();
+}
+
+void MainWindow::forceFault() {
+    // Drives the motor to deliver nothing. The shortfall accumulates until the occlusion detector
+    // trips, suspending the pump through exactly the path a real divergence would take.
+    controller_.setDeliveryEfficiency(0.0);
+    refresh();
 }
 
 void MainWindow::openBolusWizard() {
     BolusWizardDialog dialog(controller_, this);
     dialog.exec();
     refresh();
-    refreshEventLog();
 }
 
-void MainWindow::toggleSuspend() {
-    const app::PumpStatus s = controller_.status();
-    const Status result = s.deliveryPermitted ? controller_.suspend() : controller_.resume();
+void MainWindow::openDeviceMenu() {
+    QMenu menu(this);
+    const app::PumpStatus status = controller_.status();
 
-    if (!result.isOk()) {
-        alarmLabel_->setText(QString::fromUtf8(result.error().message()));
-        alarmBanner_->show();
+    const QAction* suspendOrResume =
+        menu.addAction(status.deliveryPermitted ? QStringLiteral("Suspend delivery")
+                                                : QStringLiteral("Resume delivery"));
+    menu.addSeparator();
+    QAction* toManual = menu.addAction(QStringLiteral("Switch to manual"));
+    QAction* toAutomated = menu.addAction(QStringLiteral("Switch to automated delivery"));
+    toManual->setEnabled(status.mode != Mode::Manual);
+    toAutomated->setEnabled(status.mode != Mode::AutomatedDelivery);
+
+    const QAction* chosen = menu.exec(QCursor::pos());
+    if (chosen == nullptr) {
+        return;
+    }
+
+    Status outcome = ok();
+    if (chosen == suspendOrResume) {
+        outcome = status.deliveryPermitted ? controller_.suspend() : controller_.resume();
+    } else if (chosen == toManual) {
+        outcome = controller_.selectMode(Mode::Manual);
+    } else if (chosen == toAutomated) {
+        outcome = controller_.selectMode(Mode::AutomatedDelivery);
+    }
+
+    // A refusal is shown as the controller worded it, never reinterpreted here.
+    if (!outcome.isOk()) {
+        statusBar()->showMessage(QString::fromUtf8(outcome.error().message()), 6000);
     }
     refresh();
-    refreshEventLog();
 }
 
-void MainWindow::toggleMode() {
-    const app::PumpStatus s = controller_.status();
-    const Mode target = s.mode == Mode::AutomatedDelivery ? Mode::Manual : Mode::AutomatedDelivery;
-    static_cast<void>(controller_.selectMode(target));
+void MainWindow::openInjectMenu() {
+    QMenu menu(this);
+    const QAction* dropCgm = menu.addAction(QStringLiteral("Drop CGM signal"));
+    const QAction* restoreCgm = menu.addAction(QStringLiteral("Restore CGM signal"));
+    menu.addSeparator();
+    const QAction* drainBattery = menu.addAction(QStringLiteral("Drain battery to 10%"));
+    const QAction* depleteBattery = menu.addAction(QStringLiteral("Deplete battery"));
+    const QAction* rechargeBattery = menu.addAction(QStringLiteral("Recharge battery"));
+    menu.addSeparator();
+    const QAction* clearFault =
+        menu.addAction(QStringLiteral("Clear forced fault (motor to 100%)"));
+    const QAction* refill = menu.addAction(QStringLiteral("Refill reservoir"));
+
+    const QAction* chosen = menu.exec(QCursor::pos());
+    if (chosen == nullptr) {
+        return;
+    }
+    if (chosen == dropCgm) {
+        controller_.setCgmSignalPresent(false);
+    } else if (chosen == restoreCgm) {
+        controller_.setCgmSignalPresent(true);
+    } else if (chosen == drainBattery) {
+        controller_.setBatteryFraction(0.10);
+    } else if (chosen == depleteBattery) {
+        controller_.setBatteryFraction(0.0);
+    } else if (chosen == rechargeBattery) {
+        controller_.setBatteryFraction(1.0);
+    } else if (chosen == clearFault) {
+        controller_.setDeliveryEfficiency(1.0);
+    } else if (chosen == refill) {
+        controller_.refillReservoir();
+    }
     refresh();
-    refreshEventLog();
 }
 
 void MainWindow::acknowledgeAlarms() {
-    // Copy first: acknowledging mutates the active list.
+    // Copy first — acknowledging mutates the active list.
     std::vector<AlarmCode> pending;
-    for (const ActiveAlarm& a : controller_.alarms().active()) {
-        if (a.severity == Severity::Alarm && !a.acknowledged) {
-            pending.push_back(a.code);
+    for (const ActiveAlarm& active : controller_.alarms().active()) {
+        if (active.severity == Severity::Alarm && !active.acknowledged) {
+            pending.push_back(active.code);
         }
     }
     for (AlarmCode code : pending) {
         static_cast<void>(controller_.acknowledgeAlarm(code));
     }
     refresh();
-    refreshEventLog();
+}
+
+void MainWindow::refresh() {
+    const app::PumpStatus status = controller_.status();
+
+    const TimeOfDay tod = TimeOfDay::from(status.now);
+    const std::int64_t day = status.now.minutesSinceEpoch() / kMinutesPerDay;
+    clockLabel_->setText(QStringLiteral("DAY %1 · %2:%3")
+                             .arg(day + 1)
+                             .arg(twoDigit(tod.hour()))
+                             .arg(twoDigit(tod.minute())));
+
+    runStateLabel_->setText(paused_ ? QStringLiteral("PAUSED") : QStringLiteral("RUNNING"));
+
+    deviceFace_->refresh();
+    conditionCard_->refresh();
+    statePanel_->refresh();
+    iobPanel_->refresh();
+    basalPanel_->refresh();
+    eventPanel_->refresh();
 }
 
 } // namespace pump::ui

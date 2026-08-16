@@ -6,6 +6,7 @@
 
 #ifdef PUMP_GUI_ENABLED
 #include "ui/main_window.h"
+#include "ui/theme.h"
 
 #include <QApplication>
 #endif
@@ -94,6 +95,8 @@ int main(int argc, char* argv[]) {
 
 #ifdef PUMP_GUI_ENABLED
         QApplication application(argc, argv);
+        application.setStyleSheet(pump::ui::theme::styleSheet());
+        application.setFont(pump::ui::theme::sans(13));
         pump::ui::MainWindow window(controller);
         window.show();
         return QApplication::exec();

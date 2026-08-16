@@ -31,6 +31,14 @@ struct PumpConfiguration {
     double lowBatteryFraction = 0.15;
     SimTime startTime{6 * 60}; ///< 06:00 on day 0.
     std::uint32_t cgmSeed = 1u;
+
+    /// Band shaded on the glucose trace, and the thresholds behind the in/above/below readout.
+    ///
+    /// These are display annotations for a simulated trace — where to shade the chart and what
+    /// word to put under the number. They are not therapy targets and nothing computes a dose
+    /// from them; the correction setpoint is `TherapySettings::targetBg`.
+    MgPerDl displayBandLow{70.0};
+    MgPerDl displayBandHigh{180.0};
 };
 
 /// Everything the UI needs to render a frame, gathered in one immutable snapshot.
@@ -111,6 +119,27 @@ class PumpController {
     const SafetyLimits& limits() const noexcept { return config_.limits; }
 
     const OcclusionDetector& occlusion() const noexcept { return occlusion_; }
+
+    // --- Read-only views, for the instrumentation panels ---
+    //
+    // These widen what the UI can *see*, never what it can do. Each is const and hands back an
+    // object the controller already owns; none of them opens a path to the motor.
+
+    const IOBTracker& iobTracker() const noexcept { return iob_; }
+
+    const SafetyMonitor& safety() const noexcept { return monitor_; }
+
+    /// Glucose at an arbitrary point, used to draw the trailing window. The scripted source is a
+    /// pure function of time, so sampling the past is exact rather than a replay of stored points.
+    hal::CgmSample glucoseAt(SimTime when) const { return cgm_.sampleAt(when); }
+
+    std::uint32_t cgmSeed() const noexcept { return config_.cgmSeed; }
+
+    MgPerDl displayBandLow() const noexcept { return config_.displayBandLow; }
+
+    MgPerDl displayBandHigh() const noexcept { return config_.displayBandHigh; }
+
+    SimTime now() const noexcept { return clock_.now(); }
 
   private:
     /// Pushes a dose through the safety monitor and, if authorized, the motor. Returns what

@@ -64,33 +64,78 @@ TEST(EventLogType, CountsAndFindsByType) {
     EXPECT_EQ(log.lastOf(EventType::BolusRejected), nullptr);
 }
 
+/// Every EventType, so the exhaustiveness checks below cannot silently skip a newly added one.
+constexpr EventType kAllEventTypes[] = {
+    EventType::PumpStarted,
+    EventType::ModeChanged,
+    EventType::BolusRequested,
+    EventType::BolusAuthorized,
+    EventType::BolusRejected,
+    EventType::BolusDelivered,
+    EventType::ExtendedBolusStarted,
+    EventType::ExtendedBolusIncrement,
+    EventType::ExtendedBolusCompleted,
+    EventType::ExtendedBolusCancelled,
+    EventType::BasalAuthorized,
+    EventType::BasalDelivered,
+    EventType::BasalRateChanged,
+    EventType::AlarmRaised,
+    EventType::AlarmAcknowledged,
+    EventType::AlertRaised,
+    EventType::AlertCleared,
+    EventType::ReservoirFilled,
+    EventType::CgmReading,
+};
+
 TEST(EventLogType, EveryEventTypeHasADescription) {
     // Guards against a new EventType being added with an empty or missing label.
-    const EventType all[] = {
-        EventType::PumpStarted,
-        EventType::ModeChanged,
-        EventType::BolusRequested,
-        EventType::BolusAuthorized,
-        EventType::BolusRejected,
-        EventType::BolusDelivered,
-        EventType::ExtendedBolusStarted,
-        EventType::ExtendedBolusIncrement,
-        EventType::ExtendedBolusCompleted,
-        EventType::ExtendedBolusCancelled,
-        EventType::BasalAuthorized,
-        EventType::BasalDelivered,
-        EventType::BasalRateChanged,
-        EventType::AlarmRaised,
-        EventType::AlarmAcknowledged,
-        EventType::AlertRaised,
-        EventType::AlertCleared,
-        EventType::ReservoirFilled,
-        EventType::CgmReading,
-    };
-    for (EventType type : all) {
+    for (EventType type : kAllEventTypes) {
         EXPECT_STRNE(describe(type), "");
         EXPECT_STRNE(describe(type), "Unknown event");
     }
+}
+
+// --- Classification, consumed by the log viewer -----------------------------------------------
+
+TEST(EventClassification, EveryEventTypeIsAttributedToACollaborator) {
+    for (EventType type : kAllEventTypes) {
+        EXPECT_STRNE(describeSource(type), "");
+        EXPECT_STRNE(describeSource(type), "Unknown") << "unattributed: " << describe(type);
+    }
+}
+
+TEST(EventClassification, EveryEventTypeHasAnOutcomeLabel) {
+    for (EventType type : kAllEventTypes) {
+        EXPECT_STRNE(describeOutcome(type), "");
+        EXPECT_STRNE(describeOutcome(type), "UNKNOWN") << "unlabelled: " << describe(type);
+    }
+}
+
+TEST(EventClassification, AttributesEachDeliveryStageToTheRightCollaborator) {
+    // Authorization and delivery are separate stages by separate collaborators. That separation is
+    // the whole point of writing the intent before the action, so the log must not blur it.
+    EXPECT_STREQ(describeSource(EventType::BolusAuthorized), "SafetyMonitor");
+    EXPECT_STREQ(describeSource(EventType::BolusRejected), "SafetyMonitor");
+    EXPECT_STREQ(describeSource(EventType::BolusDelivered), "Motor");
+    EXPECT_STREQ(describeSource(EventType::BasalDelivered), "Motor");
+    EXPECT_STREQ(describeSource(EventType::ModeChanged), "PumpStateMachine");
+    EXPECT_STREQ(describeSource(EventType::CgmReading), "CGMLink");
+    EXPECT_STREQ(describeSource(EventType::AlarmRaised), "AlarmManager");
+}
+
+TEST(EventClassification, OutcomeLabelsDistinguishAuthorizationFromDelivery) {
+    EXPECT_STREQ(describeOutcome(EventType::BolusAuthorized), "PASS");
+    EXPECT_STREQ(describeOutcome(EventType::BolusDelivered), "DELIVERED");
+    EXPECT_STREQ(describeOutcome(EventType::BolusRejected), "REJECTED");
+}
+
+TEST(EventClassification, ARefusalIsNeverTonedAsSuccess) {
+    // SAFETY: a refused dose must not be able to render in the same tone as a delivered one.
+    EXPECT_EQ(toneOf(EventType::BolusRejected), EventTone::Alarm);
+    EXPECT_EQ(toneOf(EventType::AlarmRaised), EventTone::Alarm);
+    EXPECT_EQ(toneOf(EventType::AlertRaised), EventTone::Alert);
+    EXPECT_EQ(toneOf(EventType::BolusDelivered), EventTone::Good);
+    EXPECT_EQ(toneOf(EventType::CgmReading), EventTone::Neutral);
 }
 
 } // namespace

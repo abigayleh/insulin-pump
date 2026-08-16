@@ -39,13 +39,13 @@ void PumpController::tick(Minutes step) {
     accrueBasal();
     runExtendedBolus();
 
-    const SimTime now = clock_.now();
-    const hal::CgmSample sample = cgm_.sampleAt(now);
+    const SimTime currentTime = clock_.now();
+    const hal::CgmSample sample = cgm_.sampleAt(currentTime);
     if (sample.valid) {
-        log_.record(now, EventType::CgmReading, sample.value.count(), "CGM");
+        log_.record(currentTime, EventType::CgmReading, sample.value.count(), "CGM");
     }
 
-    iob_.prune(now);
+    iob_.prune(currentTime);
     evaluateConditions();
 }
 
@@ -69,17 +69,17 @@ Result<Units> PumpController::deliverThroughSafetyMonitor(DeliveryKind kind, Uni
 }
 
 void PumpController::accrueBasal() {
-    const SimTime now = clock_.now();
+    const SimTime currentTime = clock_.now();
 
     if (!state_.deliveryPermitted()) {
         // Time spent suspended is time no insulin was owed for; do not accrue a backlog that
         // would all arrive at once on resume.
-        basalAccruedTo_ = now;
+        basalAccruedTo_ = currentTime;
         return;
     }
 
-    const Units owed = basal_.insulinBetween(basalAccruedTo_, now);
-    basalAccruedTo_ = now;
+    const Units owed = basal_.insulinBetween(basalAccruedTo_, currentTime);
+    basalAccruedTo_ = currentTime;
     if (owed <= Units::zero()) {
         return;
     }
@@ -239,24 +239,24 @@ void PumpController::raiseAndSuspend(AlarmCode code) {
 }
 
 void PumpController::evaluateConditions() {
-    const SimTime now = clock_.now();
+    const SimTime currentTime = clock_.now();
 
     // Reservoir.
     if (reservoir_.remaining() <= config_.emptyReservoirThreshold) {
         raiseAndSuspend(AlarmCode::ReservoirEmpty);
     } else if (reservoir_.remaining() < config_.lowReservoirThreshold) {
-        alarms_.raise(AlarmCode::LowReservoir, now);
+        alarms_.raise(AlarmCode::LowReservoir, currentTime);
     } else if (alarms_.isActive(AlarmCode::LowReservoir)) {
-        static_cast<void>(alarms_.clear(AlarmCode::LowReservoir, now));
+        static_cast<void>(alarms_.clear(AlarmCode::LowReservoir, currentTime));
     }
 
     // Battery.
     if (battery_.chargeFraction() <= 0.02) {
         raiseAndSuspend(AlarmCode::BatteryDepleted);
     } else if (battery_.chargeFraction() < config_.lowBatteryFraction) {
-        alarms_.raise(AlarmCode::LowBattery, now);
+        alarms_.raise(AlarmCode::LowBattery, currentTime);
     } else if (alarms_.isActive(AlarmCode::LowBattery)) {
-        static_cast<void>(alarms_.clear(AlarmCode::LowBattery, now));
+        static_cast<void>(alarms_.clear(AlarmCode::LowBattery, currentTime));
     }
 
     // Line blockage.
@@ -266,28 +266,29 @@ void PumpController::evaluateConditions() {
 
     // Sensor.
     if (!cgm_.signalPresent()) {
-        alarms_.raise(AlarmCode::CgmSignalLoss, now);
+        alarms_.raise(AlarmCode::CgmSignalLoss, currentTime);
     } else if (alarms_.isActive(AlarmCode::CgmSignalLoss)) {
-        static_cast<void>(alarms_.clear(AlarmCode::CgmSignalLoss, now));
+        static_cast<void>(alarms_.clear(AlarmCode::CgmSignalLoss, currentTime));
     }
 
     // SAFETY: backstop. However an alarm came to be active, the pump must not be delivering.
     if (alarms_.hasUnacknowledgedAlarm() && state_.deliveryPermitted()) {
-        static_cast<void>(state_.handle(ModeEvent::AlarmRaised, now));
+        static_cast<void>(state_.handle(ModeEvent::AlarmRaised, currentTime));
     }
 }
 
 PumpStatus PumpController::status() const {
-    const SimTime now = clock_.now();
-    const hal::CgmSample sample = cgm_.sampleAt(now);
+    const SimTime currentTime = clock_.now();
+    const hal::CgmSample sample = cgm_.sampleAt(currentTime);
 
     PumpStatus s;
     s.mode = state_.mode();
-    s.now = now;
+    s.now = currentTime;
     s.glucose = sample.value;
     s.glucoseValid = sample.valid;
-    s.iob = iob_.iobAt(now);
-    s.activeBasalRate = state_.deliveryPermitted() ? basal_.rateAt(now) : UnitsPerHour::zero();
+    s.iob = iob_.iobAt(currentTime);
+    s.activeBasalRate =
+        state_.deliveryPermitted() ? basal_.rateAt(currentTime) : UnitsPerHour::zero();
     s.reservoirRemaining = reservoir_.remaining();
     s.reservoirCapacity = reservoir_.capacity();
     s.batteryFraction = battery_.chargeFraction();

@@ -38,6 +38,27 @@ enum class EventType {
 
 const char* describe(EventType type) noexcept;
 
+/// Which collaborator produced the record — "SafetyMonitor", "AlarmManager", "CGMLink", and so on.
+///
+/// SAFETY: this belongs here rather than in the log viewer because it is a property of the event,
+/// not a rendering decision. A viewer that decided for itself where records came from would be a
+/// second, silently diverging account of the device's own history.
+const char* describeSource(EventType type) noexcept;
+
+/// Short outcome label for a record — "PASS", "REJECTED", "DELIVERED".
+const char* describeOutcome(EventType type) noexcept;
+
+/// How significant a record is. Presentation layers map this onto colour; nothing in `core` knows
+/// what colour anything is.
+enum class EventTone {
+    Neutral,
+    Good,
+    Alert,
+    Alarm,
+};
+
+EventTone toneOf(EventType type) noexcept;
+
 /// One line of the device history.
 ///
 /// `magnitude` is dimensionless on purpose: the log is a serialization boundary, and which
