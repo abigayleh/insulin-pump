@@ -120,9 +120,11 @@ QWidget* MainWindow::buildChrome() {
     layout->addWidget(product);
     layout->addSpacing(22);
 
+    // The design's nav also lists EVENT LOG. It is deliberately absent here: the log is already
+    // on this screen, in the instrument column, so a greyed-out tab for it would say a working
+    // feature is missing. A disabled tab means not built — it must not mean "built, but elsewhere".
     layout->addWidget(navButton(QStringLiteral("DEVICE"), true, true));
     layout->addWidget(navButton(QStringLiteral("SCENARIOS"), false, false));
-    layout->addWidget(navButton(QStringLiteral("EVENT LOG"), false, false));
     layout->addWidget(navButton(QStringLiteral("TRACEABILITY"), false, false));
     layout->addStretch();
 
